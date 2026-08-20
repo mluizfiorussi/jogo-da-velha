@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo da Velha — Neon Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep: #0a0a1a;
+      --neon-cyan: #00f5ff;
+      --neon-pink: #ff006e;
+      --neon-purple: #8338ec;
+      --neon-yellow: #ffbe0b;
+      --glass: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --text: #e8e8ff;
+      --text-dim: #8888aa;
+    }
+
+    html, body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: 'Rajdhani', sans-serif;
+      background: var(--bg-deep);
+      color: var(--text);
+    }
+
+    /* ── Animated background ── */
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(131, 56, 236, 0.25) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(255, 0, 110, 0.2) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(0, 245, 255, 0.08) 0%, transparent 70%),
+        var(--bg-deep);
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(0, 245, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 245, 255, 0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridMove 20s linear infinite;
+    }
+
+    @keyframes gridMove {
+      0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+      100% { transform: perspective(500px) rotateX(60deg) translateY(60px); }
+    }
+
+    #particles {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* ── Layout ── */
+    .app {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      gap: 1.5rem;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+    }
+
+    .logo {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple), var(--neon-pink));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 20px rgba(0, 245, 255, 0.5));
+      animation: titlePulse 3s ease-in-out infinite;
+    }
+
+    @keyframes titlePulse {
+      0%, 100% { filter: drop-shadow(0 0 20px rgba(0, 245, 255, 0.5)); }
+      50% { filter: drop-shadow(0 0 40px rgba(255, 0, 110, 0.7)); }
+    }
+
+    .subtitle {
+      font-size: 1rem;
+      color: var(--text-dim);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      margin-top: 0.4rem;
+    }
+
+    /* ── Score board ── */
+    .scoreboard {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .score-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 0.8rem 1.6rem;
+      text-align: center;
+      backdrop-filter: blur(12px);
+      transition: transform 0.3s, box-shadow 0.3s;
+      min-width: 100px;
+    }
+
+    .score-card.active-x {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 25px rgba(0, 245, 255, 0.4), inset 0 0 20px rgba(0, 245, 255, 0.05);
+      transform: scale(1.05);
+    }
+
+    .score-card.active-o {
+      border-color: var(--neon-pink);
+      box-shadow: 0 0 25px rgba(255, 0, 110, 0.4), inset 0 0 20px rgba(255, 0, 110, 0.05);
+      transform: scale(1.05);
+    }
+
+    .score-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .score-value {
+      font-family: 'Orbitron', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .score-card.x .score-value { color: var(--neon-cyan); text-shadow: 0 0 15px var(--neon-cyan); }
+    .score-card.o .score-value { color: var(--neon-pink); text-shadow: 0 0 15px var(--neon-pink); }
+    .score-card.draw .score-value { color: var(--neon-yellow); text-shadow: 0 0 15px var(--neon-yellow); }
+
+    /* ── Turn indicator ── */
+    .turn-banner {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 50px;
+      padding: 0.6rem 1.8rem;
+      backdrop-filter: blur(12px);
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      transition: all 0.4s;
+    }
+
+    .turn-banner.x-turn { border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 245, 255, 0.3); }
+    .turn-banner.o-turn { border-color: var(--neon-pink); box-shadow: 0 0 20px rgba(255, 0, 110, 0.3); }
+
+    .turn-icon {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: iconBounce 1s ease-in-out infinite;
+    }
+
+    @keyframes iconBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+    }
+
+    /* ── Board ── */
+    .board-wrapper {
+      position: relative;
+      padding: 1.5rem;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      backdrop-filter: blur(20px);
+      box-shadow:
+        0 0 60px rgba(131, 56, 236, 0.2),
+        0 25px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      position: relative;
+    }
+
+    .cell {
+      width: clamp(80px, 22vw, 120px);
+      height: clamp(80px, 22vw, 120px);
+      background: rgba(255, 255, 255, 0.03);
+      border: 2px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+    }
+
+    .cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(255,255,255,0.08) 0%, transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .cell:not(.taken):hover {
+      background: rgba(0, 245, 255, 0.06);
+      border-color: rgba(0, 245, 255, 0.3);
+      transform: scale(1.04);
+      box-shadow: 0 0 20px rgba(0, 245, 255, 0.2);
+    }
+
+    .cell:not(.taken):hover::before { opacity: 1; }
+
+    .cell.taken { cursor: default; }
+    .cell.winning {
+      animation: winPulse 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes winPulse {
+      from { box-shadow: 0 0 15px rgba(255, 190, 11, 0.5); border-color: var(--neon-yellow); }
+      to { box-shadow: 0 0 35px rgba(255, 190, 11, 0.9); border-color: #fff; }
+    }
+
+    /* ── X and O SVG marks ── */
+    .mark {
+      width: 65%;
+      height: 65%;
+      opacity: 0;
+      transform: scale(0.3) rotate(-20deg);
+      animation: markAppear 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes markAppear {
+      to { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    .mark-x line {
+      stroke: var(--neon-cyan);
+      stroke-width: 8;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 8px var(--neon-cyan));
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: drawLine 0.4s ease forwards;
+    }
+
+    .mark-x line:nth-child(2) { animation-delay: 0.15s; }
+
+    .mark-o circle {
+      fill: none;
+      stroke: var(--neon-pink);
+      stroke-width: 8;
+      filter: drop-shadow(0 0 8px var(--neon-pink));
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      animation: drawCircle 0.5s ease forwards;
+    }
+
+    @keyframes drawLine {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes drawCircle {
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* ── Win line overlay ── */
+    #win-line {
+      position: absolute;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    #win-line.visible { opacity: 1; }
+
+    #win-line line {
+      stroke: var(--neon-yellow);
+      stroke-width: 6;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 10px var(--neon-yellow));
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      animation: drawWinLine 0.6s ease forwards;
+    }
+
+    @keyframes drawWinLine {
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* ── Buttons ── */
+    .controls {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 0.9rem 2rem;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.5s;
+    }
+
+    .btn:hover::after { transform: translateX(100%); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink));
+      color: #fff;
+      box-shadow: 0 0 25px rgba(131, 56, 236, 0.5);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 40px rgba(255, 0, 110, 0.6);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--neon-cyan);
+      border: 2px solid var(--neon-cyan);
+      box-shadow: 0 0 15px rgba(0, 245, 255, 0.2);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(0, 245, 255, 0.1);
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0, 245, 255, 0.4);
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: linear-gradient(145deg, rgba(20, 20, 50, 0.95), rgba(10, 10, 30, 0.98));
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 2.5rem 3rem;
+      text-align: center;
+      transform: scale(0.8) translateY(20px);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 0 80px rgba(131, 56, 236, 0.4);
+      max-width: 90vw;
+    }
+
+    .modal-overlay.show .modal {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+      animation: modalIconSpin 0.8s ease;
+    }
+
+    @keyframes modalIconSpin {
+      from { transform: rotate(-180deg) scale(0); }
+      to { transform: rotate(0) scale(1); }
+    }
+
+    .modal h2 {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.8rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .modal p {
+      color: var(--text-dim);
+      font-size: 1.1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .modal .winner-x { color: var(--neon-cyan); text-shadow: 0 0 20px var(--neon-cyan); }
+    .modal .winner-o { color: var(--neon-pink); text-shadow: 0 0 20px var(--neon-pink); }
+    .modal .winner-draw { color: var(--neon-yellow); text-shadow: 0 0 20px var(--neon-yellow); }
+
+    /* ── Confetti canvas ── */
+    #confetti {
+      position: fixed;
+      inset: 0;
+      z-index: 99;
+      pointer-events: none;
+    }
+
+    /* ── Ripple on click ── */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transform: scale(0);
+      animation: rippleAnim 0.6s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes rippleAnim {
+      to { transform: scale(4); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="bg-grid"></div>
+  <canvas id="particles"></canvas>
+  <canvas id="confetti"></canvas>
+
+  <div class="app">
+    <header>
+      <h1 class="logo">JOGO DA VELHA</h1>
+      <p class="subtitle">Neon Edition</p>
+    </header>
+
+    <div class="scoreboard">
+      <div class="score-card x" id="score-x">
+        <div class="score-label">Jogador X</div>
+        <div class="score-value" id="val-x">0</div>
+      </div>
+      <div class="score-card draw" id="score-draw">
+        <div class="score-label">Empates</div>
+        <div class="score-value" id="val-draw">0</div>
+      </div>
+      <div class="score-card o" id="score-o">
+        <div class="score-label">Jogador O</div>
+        <div class="score-value" id="val-o">0</div>
+      </div>
+    </div>
+
+    <div class="turn-banner x-turn" id="turn-banner">
+      <div class="turn-icon" id="turn-icon"></div>
+      <span id="turn-text">Vez do Jogador X</span>
+    </div>
+
+    <div class="board-wrapper">
+      <div class="board" id="board">
+        <!-- cells generated by JS -->
+      </div>
+      <svg id="win-line" width="0" height="0">
+        <line x1="0" y1="0" x2="0" y2="0"/>
+      </svg>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="btn-restart">Nova Partida</button>
+      <button class="btn btn-secondary" id="btn-reset">Zerar Placar</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-icon" id="modal-icon">🏆</div>
+      <h2 id="modal-title">Vitória!</h2>
+      <p id="modal-msg">Jogador X venceu!</p>
+      <button class="btn btn-primary" id="btn-modal">Jogar Novamente</button>
+    </div>
+  </div>
+
+  <script>
+    // ── State ──
+    const WIN_LINES = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    let board = Array(9).fill(null);
+    let current = 'X';
+    let gameOver = false;
+    let scores = { X: 0, O: 0, draw: 0 };
+
+    const boardEl = document.getElementById('board');
+    const turnBanner = document.getElementById('turn-banner');
+    const turnIcon = document.getElementById('turn-icon');
+    const turnText = document.getElementById('turn-text');
+    const winLineSvg = document.getElementById('win-line');
+    const modal = document.getElementById('modal');
+
+    // ── Build board ──
+    function buildBoard() {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.addEventListener('click', () => handleClick(i, cell));
+        boardEl.appendChild(cell);
+      }
+    }
+
+    // ── Mark SVGs ──
+    function createMark(player) {
+      if (player === 'X') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.classList.add('mark', 'mark-x');
+        const l1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        l1.setAttribute('x1', '20'); l1.setAttribute('y1', '20');
+        l1.setAttribute('x2', '80'); l1.setAttribute('y2', '80');
+        const l2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        l2.setAttribute('x1', '80'); l2.setAttribute('y1', '20');
+        l2.setAttribute('x2', '20'); l2.setAttribute('y2', '80');
+        svg.append(l1, l2);
+        return svg;
+      } else {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.classList.add('mark', 'mark-o');
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', '35');
+        svg.append(c);
+        return svg;
+      }
+    }
+
+    function turnIconSvg(player) {
+      turnIcon.innerHTML = '';
+      turnIcon.append(createMark(player));
+      turnIcon.querySelector('.mark').style.animation = 'none';
+      turnIcon.querySelector('.mark').style.opacity = '1';
+      turnIcon.querySelector('.mark').style.transform = 'scale(1)';
+    }
+
+    // ── Click handler ──
+    function handleClick(index, cell) {
+      if (gameOver || board[index]) return;
+
+      // Ripple effect
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple';
+      const size = Math.max(cell.offsetWidth, cell.offsetHeight);
+      ripple.style.width = ripple.style.height = size + 'px';
+      ripple.style.left = '50%'; ripple.style.top = '50%';
+      ripple.style.marginLeft = ripple.style.marginTop = -(size/2) + 'px';
+      cell.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 600);
+
+      board[index] = current;
+      cell.classList.add('taken');
+      cell.appendChild(createMark(current));
+
+      const win = checkWin();
+      if (win) {
+        gameOver = true;
+        highlightWin(win.line);
+        drawWinLine(win.line);
+        scores[current]++;
+        updateScores();
+        setTimeout(() => showModal('win', current), 700);
+        launchConfetti(current === 'X' ? '#00f5ff' : '#ff006e');
+        return;
+      }
+
+      if (board.every(Boolean)) {
+        gameOver = true;
+        scores.draw++;
+        updateScores();
+        setTimeout(() => showModal('draw'), 500);
+        return;
+      }
+
+      current = current === 'X' ? 'O' : 'X';
+      updateTurn();
+    }
+
+    function checkWin() {
+      for (const line of WIN_LINES) {
+        const [a, b, c] = line;
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return { player: board[a], line };
+        }
+      }
+      return null;
+    }
+
+    function highlightWin(line) {
+      line.forEach(i => boardEl.children[i].classList.add('winning'));
+    }
+
+    function drawWinLine(line) {
+      const cells = line.map(i => boardEl.children[i]);
+      const wrapper = document.querySelector('.board-wrapper');
+      const wRect = wrapper.getBoundingClientRect();
+
+      const centers = cells.map(c => {
+        const r = c.getBoundingClientRect();
+        return {
+          x: r.left + r.width / 2 - wRect.left,
+          y: r.top + r.height / 2 - wRect.top
+        };
+      });
+
+      const svgW = wrapper.offsetWidth;
+      const svgH = wrapper.offsetHeight;
+      winLineSvg.setAttribute('width', svgW);
+      winLineSvg.setAttribute('height', svgH);
+      winLineSvg.style.width = svgW + 'px';
+      winLineSvg.style.height = svgH + 'px';
+
+      const lineEl = winLineSvg.querySelector('line');
+      lineEl.setAttribute('x1', centers[0].x);
+      lineEl.setAttribute('y1', centers[0].y);
+      lineEl.setAttribute('x2', centers[2].x);
+      lineEl.setAttribute('y2', centers[2].y);
+
+      winLineSvg.classList.add('visible');
+    }
+
+    function updateTurn() {
+      turnBanner.className = 'turn-banner ' + (current === 'X' ? 'x-turn' : 'o-turn');
+      turnText.textContent = `Vez do Jogador ${current}`;
+      turnIconSvg(current);
+
+      document.getElementById('score-x').classList.toggle('active-x', current === 'X');
+      document.getElementById('score-o').classList.toggle('active-o', current === 'O');
+    }
+
+    function updateScores() {
+      document.getElementById('val-x').textContent = scores.X;
+      document.getElementById('val-o').textContent = scores.O;
+      document.getElementById('val-draw').textContent = scores.draw;
+    }
+
+    function showModal(type, player) {
+      const icon = document.getElementById('modal-icon');
+      const title = document.getElementById('modal-title');
+      const msg = document.getElementById('modal-msg');
+
+      if (type === 'win') {
+        icon.textContent = '🏆';
+        title.textContent = 'Vitória!';
+        title.className = player === 'X' ? 'winner-x' : 'winner-o';
+        msg.textContent = `Jogador ${player} venceu a partida!`;
+      } else {
+        icon.textContent = '🤝';
+        title.textContent = 'Empate!';
+        title.className = 'winner-draw';
+        msg.textContent = 'Ninguém levou a melhor desta vez.';
+      }
+      modal.classList.add('show');
+    }
+
+    function restartGame() {
+      board = Array(9).fill(null);
+      current = 'X';
+      gameOver = false;
+      winLineSvg.classList.remove('visible');
+      modal.classList.remove('show');
+      buildBoard();
+      updateTurn();
+    }
+
+    function resetScores() {
+      scores = { X: 0, O: 0, draw: 0 };
+      updateScores();
+      restartGame();
+    }
+
+    document.getElementById('btn-restart').addEventListener('click', restartGame);
+    document.getElementById('btn-reset').addEventListener('click', resetScores);
+    document.getElementById('btn-modal').addEventListener('click', restartGame);
+
+    // ── Background particles ──
+    (function initParticles() {
+      const canvas = document.getElementById('particles');
+      const ctx = canvas.getContext('2d');
+      let particles = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function createParticle() {
+        return {
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 2 + 0.5,
+          dx: (Math.random() - 0.5) * 0.4,
+          dy: (Math.random() - 0.5) * 0.4,
+          alpha: Math.random() * 0.5 + 0.1,
+          color: ['#00f5ff', '#ff006e', '#8338ec'][Math.floor(Math.random() * 3)]
+        };
+      }
+
+      function init() {
+        resize();
+        particles = Array.from({ length: 80 }, createParticle);
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.dx;
+          p.y += p.dy;
+          if (p.x < 0) p.x = canvas.width;
+          if (p.x > canvas.width) p.x = 0;
+          if (p.y < 0) p.y = canvas.height;
+          if (p.y > canvas.height) p.y = 0;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = p.alpha;
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener('resize', resize);
+      init();
+      animate();
+    })();
+
+    // ── Confetti ──
+    function launchConfetti(color) {
+      const canvas = document.getElementById('confetti');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = [color, '#ffbe0b', '#8338ec', '#fff'];
+      const pieces = Array.from({ length: 120 }, () => ({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+        y: canvas.height / 2,
+        w: Math.random() * 10 + 5,
+        h: Math.random() * 6 + 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 12,
+        vy: Math.random() * -14 - 4,
+        rot: Math.random() * 360,
+        vr: (Math.random() - 0.5) * 10,
+        gravity: 0.25,
+        alpha: 1
+      }));
+
+      let frame = 0;
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        pieces.forEach(p => {
+          p.vy += p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          if (frame > 60) p.alpha -= 0.015;
+          if (p.alpha <= 0) return;
+          alive = true;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * Math.PI / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frame++;
+        if (alive) requestAnimationFrame(animate);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      animate();
+    }
+
+    // ── Init ──
+    buildBoard();
+    updateTurn();
+  </script>
+</body>
+</html>
